@@ -1,0 +1,614 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>レイヤード・リバーシ</title>
+ 
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+ 
+  <!-- React & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+ 
+  <!-- Babel (JSXコンパイル用) -->
+  <script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+
+
+  <style>
+    /* iOSでのタップハイライトを無効化 */
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 selection:bg-blue-500/30 font-sans antialiased overflow-x-hidden">
+ 
+  <div id="root"></div>
+
+
+  <!-- Reactアプリのコード -->
+  <script type="text/babel" data-presets="react">
+    /** @jsxRuntime classic */
+    /** @jsx React.createElement */
+    const { useState, useEffect, useCallback } = React;
+
+
+    // --- アイコンコンポーネント (lucide-reactの代わり) ---
+    const User = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+    );
+    const Cpu = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect><rect x="9" y="9" width="6" height="6"></rect><line x1="9" y1="1" x2="9" y2="4"></line><line x1="15" y1="1" x2="15" y2="4"></line><line x1="9" y1="20" x2="9" y2="23"></line><line x1="15" y1="20" x2="15" y2="23"></line><line x1="20" y1="9" x2="23" y2="9"></line><line x1="20" y1="14" x2="23" y2="14"></line><line x1="1" y1="9" x2="4" y2="9"></line><line x1="1" y1="14" x2="4" y2="14"></line></svg>
+    );
+    const RotateCcw = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+    );
+    const Play = ({ size = 24, fill="none", className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+    );
+    const Trophy = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+    );
+    const Settings = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+    );
+    const Home = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+    );
+
+
+
+
+    // --- 定数定義 ---
+    const BOARD_SIZES = [4, 5];
+    const PIECE_SETS = {
+      4: {
+        1: { 3: 1, 2: 2, 1: 4, desc: '大1, 中2, 小4' },
+        2: { 3: 2, 2: 3, 1: 5, desc: '大2, 中3, 小5' }
+      },
+      5: {
+        3: { 3: 1, 2: 3, 1: 5, desc: '大1, 中3, 小5' },
+        4: { 3: 2, 2: 4, 1: 6, desc: '大2, 中4, 小6' }
+      }
+    };
+
+
+    const DIRECTIONS = [
+      [-1, -1], [-1, 0], [-1, 1],
+      [0, -1],           [0, 1],
+      [1, -1],  [1, 0],  [1, 1]
+    ];
+
+
+    // --- ユーティリティ関数 ---
+    const getFlippable = (boardState, boardSize, player, row, col, size) => {
+      if (boardState[row][col].size >= size) return [];
+
+
+      let flippable = [];
+      const opponent = player === 'B' ? 'W' : 'B';
+
+
+      for (let [dr, dc] of DIRECTIONS) {
+        let r = row + dr;
+        let c = col + dc;
+        let temp = [];
+
+
+        while (r >= 0 && r < boardSize && c >= 0 && c < boardSize && boardState[r][c].color === opponent) {
+          temp.push({ r, c });
+          r += dr;
+          c += dc;
+        }
+
+
+        if (temp.length > 0 && r >= 0 && r < boardSize && c >= 0 && c < boardSize && boardState[r][c].color === player) {
+          flippable.push(...temp);
+        }
+      }
+      return flippable;
+    };
+
+
+    const canPlaceAnywhere = (boardState, boardSize, player, inventory) => {
+      for (let r = 0; r < boardSize; r++) {
+        for (let c = 0; c < boardSize; c++) {
+          for (let s = 1; s <= 3; s++) {
+            if (inventory[s] > 0) {
+              if (getFlippable(boardState, boardSize, player, r, c, s).length > 0) {
+                return true;
+              }
+            }
+          }
+        }
+      }
+      return false;
+    };
+
+
+    const getSmallestAvailablePiece = (inv) => {
+      if (inv[1] > 0) return 1;
+      if (inv[2] > 0) return 2;
+      if (inv[3] > 0) return 3;
+      return null;
+    };
+
+
+    // --- メインコンポーネント ---
+    function App() {
+      const [gameState, setGameState] = useState('setup');
+      const [gameMode, setGameMode] = useState('pvc');
+      const [boardSize, setBoardSize] = useState(4);
+      const [pieceSet, setPieceSet] = useState(1);
+      const [cpuLevel, setCpuLevel] = useState(2);
+      const [playerColor, setPlayerColor] = useState('B');
+     
+      const [board, setBoard] = useState([]);
+      const [inventory, setInventory] = useState({ B: {}, W: {} });
+      const [currentPlayer, setCurrentPlayer] = useState('B');
+      const [selectedSize, setSelectedSize] = useState(1);
+      const [turnId, setTurnId] = useState(0);
+      const [toastMessage, setToastMessage] = useState('');
+      const [isMenuModalOpen, setIsMenuModalOpen] = useState(false);
+
+
+      const startBoard = (size) => {
+        let b = Array(size).fill(null).map(() => Array(size).fill({ color: null, size: 0 }));
+        // 初期配置
+        const mid = Math.floor(size / 2);
+        b[mid - 1][mid - 1] = { color: 'W', size: 1 };
+        b[mid - 1][mid] = { color: 'B', size: 1 };
+        b[mid][mid - 1] = { color: 'B', size: 1 };
+        b[mid][mid] = { color: 'W', size: 1 };
+        return b;
+      };
+
+
+      const startGame = () => {
+        setBoard(startBoard(boardSize));
+        const initialInv = PIECE_SETS[boardSize][pieceSet];
+        const invData = { 1: initialInv[1], 2: initialInv[2], 3: initialInv[3] };
+        setInventory({ B: { ...invData }, W: { ...invData } });
+        setCurrentPlayer('B');
+        setSelectedSize(getSmallestAvailablePiece(invData));
+        setTurnId(0);
+        setGameState('playing');
+        setToastMessage('');
+        setIsMenuModalOpen(false);
+      };
+
+
+      const showToast = useCallback((msg) => {
+        setToastMessage(msg);
+        setTimeout(() => setToastMessage(''), 2500);
+      }, []);
+
+
+      const processMove = (r, c, size) => {
+        const flippable = getFlippable(board, boardSize, currentPlayer, r, c, size);
+        if (flippable.length === 0) return;
+
+
+        const newBoard = board.map(row => row.map(cell => ({ ...cell })));
+        newBoard[r][c] = { color: currentPlayer, size: size };
+        flippable.forEach(({ r: fr, c: fc }) => {
+          newBoard[fr][fc] = { ...newBoard[fr][fc], color: currentPlayer };
+        });
+
+
+        const newInv = { ...inventory, [currentPlayer]: { ...inventory[currentPlayer] } };
+        newInv[currentPlayer][size] -= 1;
+
+
+        setBoard(newBoard);
+        setInventory(newInv);
+       
+        checkNextTurn(newBoard, newInv, currentPlayer);
+      };
+
+
+      const checkNextTurn = (currentBoard, currentInv, lastPlayer) => {
+        const nextPlayer = lastPlayer === 'B' ? 'W' : 'B';
+        const nextCanMove = canPlaceAnywhere(currentBoard, boardSize, nextPlayer, currentInv[nextPlayer]);
+
+
+        if (nextCanMove) {
+          setCurrentPlayer(nextPlayer);
+          setSelectedSize(getSmallestAvailablePiece(currentInv[nextPlayer]));
+          setTurnId(prev => prev + 1);
+        } else {
+          const lastCanMove = canPlaceAnywhere(currentBoard, boardSize, lastPlayer, currentInv[lastPlayer]);
+          if (lastCanMove) {
+            showToast(`${nextPlayer === 'B' ? '黒' : '白'} は置ける場所がないためパスしました！`);
+            setCurrentPlayer(lastPlayer);
+            setSelectedSize(getSmallestAvailablePiece(currentInv[lastPlayer]));
+            setTurnId(prev => prev + 1);
+          } else {
+            showToast(`両者とも置ける場所がありません。ゲーム終了！`);
+            setTimeout(() => setGameState('finished'), 1500);
+          }
+        }
+      };
+
+
+      const makeCpuMove = useCallback(() => {
+        let validMoves = [];
+        for (let r = 0; r < boardSize; r++) {
+          for (let c = 0; c < boardSize; c++) {
+            for (let s = 1; s <= 3; s++) {
+              if (inventory[currentPlayer][s] > 0) {
+                const flippable = getFlippable(board, boardSize, currentPlayer, r, c, s);
+                if (flippable.length > 0) {
+                  validMoves.push({ r, c, s, flippedCount: flippable.length });
+                }
+              }
+            }
+          }
+        }
+
+
+        if (validMoves.length === 0) return;
+
+
+        let selectedMove = null;
+
+
+        if (cpuLevel === 1) {
+          selectedMove = validMoves[Math.floor(Math.random() * validMoves.length)];
+        } else if (cpuLevel === 2) {
+          validMoves.sort((a, b) => {
+            if (b.flippedCount !== a.flippedCount) return b.flippedCount - a.flippedCount;
+            return a.s - b.s;
+          });
+          const topFlips = validMoves[0].flippedCount;
+          const topMoves = validMoves.filter(m => m.flippedCount === topFlips);
+          selectedMove = topMoves[Math.floor(Math.random() * topMoves.length)];
+        } else {
+          const evaluateMove = (m) => {
+            let score = m.flippedCount * 10;
+            const isCorner = (m.r === 0 || m.r === boardSize - 1) && (m.c === 0 || m.c === boardSize - 1);
+            if (isCorner) score += 50;
+            const isEdge = m.r === 0 || m.r === boardSize - 1 || m.c === 0 || m.c === boardSize - 1;
+            if (isEdge && !isCorner) score += 10;
+            score -= (m.s * 8);
+            return score;
+          };
+
+
+          validMoves.forEach(m => m.score = evaluateMove(m));
+          validMoves.sort((a, b) => b.score - a.score);
+          const bestScore = validMoves[0].score;
+          const bestMoves = validMoves.filter(m => m.score === bestScore);
+          selectedMove = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+        }
+
+
+        processMove(selectedMove.r, selectedMove.c, selectedMove.s);
+      }, [board, boardSize, inventory, currentPlayer, cpuLevel]);
+
+
+      useEffect(() => {
+        if (gameState !== 'playing') return;
+       
+        const isCpuTurn = gameMode === 'pvc' && currentPlayer !== playerColor;
+        if (isCpuTurn) {
+          const timer = setTimeout(() => {
+            makeCpuMove();
+          }, 1000);
+          return () => clearTimeout(timer);
+        }
+      }, [turnId, gameState, gameMode, currentPlayer, playerColor, makeCpuMove]);
+
+
+      const handleCellClick = (r, c) => {
+        if (gameState !== 'playing') return;
+        if (gameMode === 'pvc' && currentPlayer !== playerColor) return;
+        if (!selectedSize || inventory[currentPlayer][selectedSize] <= 0) return;
+
+
+        processMove(r, c, selectedSize);
+      };
+
+
+      const getScores = () => {
+        let b = 0, w = 0;
+        board.forEach(row => {
+          row.forEach(cell => {
+            if (cell.color === 'B') b++;
+            if (cell.color === 'W') w++;
+          });
+        });
+        return { B: b, W: w };
+      };
+
+
+      const Piece = ({ color, size, className = "" }) => {
+        if (size === 0) return null;
+       
+        const sizeClasses = {
+          1: 'w-[45%] h-[45%] text-xs',
+          2: 'w-[70%] h-[70%] text-sm',
+          3: 'w-[92%] h-[92%] text-base'
+        };
+       
+        const colorClasses = color === 'B'
+          ? 'bg-slate-800 border-slate-900 text-slate-300 shadow-black/50'
+          : 'bg-slate-100 border-slate-300 text-slate-600 shadow-slate-400/50';
+         
+        const labels = { 1: '小', 2: '中', 3: '大' };
+
+
+        return (
+          <div className={`rounded-full border-2 shadow-lg flex items-center justify-center font-black ${sizeClasses[size]} ${colorClasses} ${className}`}>
+            {labels[size]}
+          </div>
+        );
+      };
+
+
+      const InventoryPanel = ({ player }) => {
+        const isCurrentTurn = currentPlayer === player && gameState === 'playing';
+        const isCPU = gameMode === 'pvc' && player !== playerColor;
+        const playerName = player === 'B' ? '黒' : '白';
+        const active = isCurrentTurn && !isCPU;
+        const inv = inventory[player];
+       
+        const bgClass = isCurrentTurn
+          ? (player === 'B' ? 'bg-slate-800/80 ring-2 ring-blue-500' : 'bg-slate-200/90 ring-2 ring-blue-500 text-slate-900')
+          : (player === 'B' ? 'bg-slate-800/40' : 'bg-slate-200/40 text-slate-700');
+
+
+        return (
+          <div className={`p-3 md:p-4 rounded-2xl flex flex-col items-center gap-2 transition-all duration-300 ${bgClass} w-full`}>
+            <div className="flex items-center gap-2 font-bold text-sm md:text-base">
+              {isCPU ? <Cpu size={18} /> : <User size={18} />}
+              {playerName} {isCPU ? '(CPU)' : ''} {isCurrentTurn && <span className="text-blue-500 animate-pulse">◆ 手番</span>}
+            </div>
+            <div className="flex gap-3 md:gap-6 w-full justify-center">
+              {[1, 2, 3].map(size => {
+                const count = inv[size];
+                const isSelected = active && selectedSize === size;
+                const isDisabled = count === 0 || (!active && count === 0);
+                const labels = { 1: '小', 2: '中', 3: '大' };
+               
+                return (
+                  <button
+                    key={size}
+                    disabled={!active || count === 0}
+                    onClick={() => active && count > 0 && setSelectedSize(size)}
+                    className={`relative flex flex-col items-center p-2 md:p-3 rounded-xl transition-all duration-200
+                      ${isSelected ? 'bg-blue-600 text-white shadow-xl scale-110 -translate-y-1' : (player === 'B' ? 'bg-slate-700/80 hover:bg-slate-600' : 'bg-slate-300/80 hover:bg-slate-400')}
+                      ${isDisabled ? 'opacity-30 cursor-not-allowed saturate-0' : 'cursor-pointer'}
+                    `}
+                  >
+                    <span className="text-xs font-bold mb-1 opacity-80">{labels[size]}</span>
+                    <div className="w-8 h-8 md:w-10 md:h-10 flex items-center justify-center relative">
+                       <Piece color={player} size={size} className="absolute" />
+                    </div>
+                    <span className="font-black text-lg mt-1 absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center shadow-md text-xs">
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      };
+
+
+      if (gameState === 'setup') {
+        return (
+          <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 text-slate-100 font-sans">
+            <div className="flex flex-col gap-6 w-full max-w-md p-6 bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl">
+              <div className="text-center space-y-2">
+                <h1 className="text-3xl md:text-4xl font-black bg-gradient-to-r from-emerald-400 to-blue-500 text-transparent bg-clip-text">レイヤード・リバーシ</h1>
+                <p className="text-sm text-slate-400 font-medium">駒をかぶせて陣地を奪い合え！</p>
+              </div>
+             
+              <div className="space-y-3">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1"><Settings size={14}/> 対戦モード</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button className={`py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all ${gameMode === 'pvc' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`} onClick={() => setGameMode('pvc')}><Cpu size={18}/> 1人で遊ぶ</button>
+                  <button className={`py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all ${gameMode === 'pvp' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`} onClick={() => setGameMode('pvp')}><User size={18}/> 2人で遊ぶ</button>
+                </div>
+              </div>
+
+
+              <div className="space-y-3">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">ボードサイズ</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button className={`py-3 rounded-xl font-bold transition-all ${boardSize === 4 ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-900/50' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`} onClick={() => { setBoardSize(4); setPieceSet(1); }}>4 × 4</button>
+                  <button className={`py-3 rounded-xl font-bold transition-all ${boardSize === 5 ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-900/50' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`} onClick={() => { setBoardSize(5); setPieceSet(3); }}>5 × 5</button>
+                </div>
+              </div>
+
+
+              <div className="space-y-3">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">持ち駒の構成</label>
+                <div className="grid gap-2">
+                  {Object.entries(PIECE_SETS[boardSize]).map(([key, set]) => (
+                    <button key={key} className={`p-3 rounded-xl font-bold text-sm transition-all ${pieceSet === parseInt(key) ? 'bg-amber-600 text-white shadow-lg shadow-amber-900/50' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`} onClick={() => setPieceSet(parseInt(key))}>
+                      パターン {key === '1' ? '①' : key === '2' ? '②' : key === '3' ? '③' : '④'} : {set.desc}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+
+              {gameMode === 'pvc' && (
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-3">
+                    <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">CPUの強さ</label>
+                    <div className="flex flex-col gap-2">
+                      <button className={`py-2 rounded-xl font-bold text-sm ${cpuLevel === 1 ? 'bg-purple-600 text-white' : 'bg-slate-800 text-slate-400'}`} onClick={() => setCpuLevel(1)}>よわい</button>
+                      <button className={`py-2 rounded-xl font-bold text-sm ${cpuLevel === 2 ? 'bg-purple-600 text-white' : 'bg-slate-800 text-slate-400'}`} onClick={() => setCpuLevel(2)}>ふつう</button>
+                      <button className={`py-2 rounded-xl font-bold text-sm ${cpuLevel === 3 ? 'bg-purple-600 text-white' : 'bg-slate-800 text-slate-400'}`} onClick={() => setCpuLevel(3)}>つよい</button>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">あなたの手番</label>
+                    <div className="flex flex-col gap-2">
+                      <button className={`py-2 flex-1 rounded-xl font-bold text-sm flex items-center justify-center gap-2 ${playerColor === 'B' ? 'bg-slate-800 text-white border-2 border-emerald-500' : 'bg-slate-800 text-slate-400 border-2 border-transparent'}`} onClick={() => setPlayerColor('B')}><div className="w-3 h-3 rounded-full bg-slate-900 border border-slate-600"></div>先手 (黒)</button>
+                      <button className={`py-2 flex-1 rounded-xl font-bold text-sm flex items-center justify-center gap-2 ${playerColor === 'W' ? 'bg-slate-200 text-slate-900 border-2 border-emerald-500' : 'bg-slate-800 text-slate-400 border-2 border-transparent'}`} onClick={() => setPlayerColor('W')}><div className="w-3 h-3 rounded-full bg-slate-100 border border-slate-300"></div>後手 (白)</button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+
+              <button className="mt-4 w-full py-4 bg-gradient-to-r from-blue-500 to-emerald-500 hover:from-blue-400 hover:to-emerald-400 text-white font-black text-xl rounded-2xl shadow-xl transition-all active:scale-95 flex items-center justify-center gap-2" onClick={startGame}>
+                <Play fill="currentColor" /> ゲームスタート！
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+
+      const scores = getScores();
+     
+      return (
+        <div className="min-h-screen bg-slate-950 flex flex-col items-center p-4 md:p-8 text-slate-100 font-sans relative">
+         
+          {/* 確認モーダル */}
+          {isMenuModalOpen && (
+            <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200">
+              <div className="bg-slate-900 border border-slate-700 p-6 rounded-2xl shadow-2xl max-w-sm w-full text-center">
+                <h3 className="text-xl font-bold text-white mb-2">メニューに戻りますか？</h3>
+                <p className="text-slate-400 text-sm mb-6">現在のゲームの進行状況はリセットされます。</p>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setIsMenuModalOpen(false)}
+                    className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl transition-all active:scale-95"
+                  >
+                    キャンセル
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsMenuModalOpen(false);
+                      setGameState('setup');
+                    }}
+                    className="flex-1 py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl transition-all active:scale-95"
+                  >
+                    終了する
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+
+          {toastMessage && (
+            <div className="fixed top-8 left-1/2 -translate-x-1/2 bg-black/90 text-white px-6 py-3 rounded-full font-bold shadow-2xl z-40 animate-bounce text-sm md:text-base border border-slate-700 flex items-center gap-2">
+              {toastMessage}
+            </div>
+          )}
+
+
+          <div className="w-full max-w-md flex justify-between items-center mb-6">
+            <div className="flex flex-col">
+              <h2 className="font-black text-xl text-emerald-400">Layered Reversi</h2>
+              <span className="text-xs font-bold text-slate-500">{boardSize}x{boardSize} • {gameMode === 'pvc' ? 'vs CPU' : '2 Players'}</span>
+            </div>
+           
+            <div className="flex items-center gap-2 md:gap-3">
+              <div className="flex gap-2 md:gap-3 bg-slate-900 px-3 md:px-4 py-2 rounded-xl border border-slate-800 font-mono text-base md:text-lg font-black">
+                <div className="flex items-center gap-1 md:gap-2"><div className="w-3 md:w-4 h-3 md:h-4 rounded-full bg-slate-800 border border-slate-700"></div>{scores.B}</div>
+                <div className="text-slate-600">-</div>
+                <div className="flex items-center gap-1 md:gap-2">{scores.W}<div className="w-3 md:w-4 h-3 md:h-4 rounded-full bg-slate-100 border border-slate-300"></div></div>
+              </div>
+             
+              <button
+                onClick={() => setIsMenuModalOpen(true)}
+                className="p-2 md:p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition-colors active:scale-95 border border-slate-700"
+                title="メニューに戻る"
+              >
+                <Home size={20} />
+              </button>
+            </div>
+          </div>
+
+
+          <div className="w-full max-w-md flex flex-col gap-6 flex-1">
+           
+            <InventoryPanel player="W" />
+
+
+            <div className="flex justify-center my-2">
+              <div
+                className="bg-slate-900 p-2 md:p-3 rounded-xl w-full max-w-[360px] aspect-square shadow-2xl grid gap-1 relative border-4 border-slate-800"
+                style={{ gridTemplateColumns: `repeat(${boardSize}, minmax(0, 1fr))` }}
+              >
+                {board.map((row, r) => row.map((cell, c) => {
+                  const isMyTurn = gameState === 'playing' && (gameMode === 'pvp' || currentPlayer === playerColor);
+                  const isValid = isMyTurn && selectedSize && inventory[currentPlayer][selectedSize] > 0
+                                  && getFlippable(board, boardSize, currentPlayer, r, c, selectedSize).length > 0;
+
+
+                  return (
+                    <div
+                      key={`${r}-${c}`}
+                      onClick={() => handleCellClick(r, c)}
+                      className={`
+                        bg-emerald-600 rounded-sm flex items-center justify-center relative
+                        ${isValid ? 'cursor-pointer hover:bg-emerald-500 ring-inset ring-2 ring-emerald-300/50' : 'cursor-default'}
+                        transition-colors overflow-hidden
+                      `}
+                    >
+                      <Piece color={cell.color} size={cell.size} />
+                     
+                      {isValid && (
+                        <div className="absolute w-3 h-3 rounded-full bg-black/20 pointer-events-none" />
+                      )}
+                    </div>
+                  );
+                }))}
+
+
+                {gameState === 'finished' && (
+                  <div className="absolute inset-0 bg-black/80 rounded-lg flex flex-col items-center justify-center z-10 backdrop-blur-sm animate-in fade-in duration-500">
+                    <Trophy size={48} className="text-amber-400 mb-4" />
+                    <h2 className="text-3xl font-black text-white mb-2">
+                      {scores.B > scores.W ? '黒の勝利！' : scores.B < scores.W ? '白の勝利！' : '引き分け！'}
+                    </h2>
+                    <p className="text-slate-300 font-bold text-lg mb-8">
+                      黒 {scores.B} - {scores.W} 白
+                    </p>
+                    <div className="flex gap-4">
+                      <button className="px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl flex items-center gap-2 transition-all active:scale-95" onClick={() => startGame()}>
+                        <RotateCcw size={18} /> もう一度
+                      </button>
+                      <button className="px-6 py-3 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl transition-all active:scale-95" onClick={() => setGameState('setup')}>
+                        タイトルへ
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+
+            <InventoryPanel player="B" />
+           
+            {gameState === 'playing' && (
+               <div className="mt-auto pt-4 flex justify-center">
+                 <button className="text-xs text-slate-500 hover:text-slate-300 flex items-center gap-1 font-bold" onClick={() => setIsMenuModalOpen(true)}>
+                   <RotateCcw size={12}/> やり直す
+                 </button>
+               </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+
+    // Reactアプリのマウント
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
